@@ -188,11 +188,22 @@ async function juntar(peticiones: [Resultado['fuente'], Promise<Resultado[]>][])
   return busqueda
 }
 
-export function buscarPorIsbn(isbn: string): Promise<Busqueda> {
-  return juntar([
+export async function buscarPorIsbn(isbn: string): Promise<Busqueda> {
+  const busqueda = await juntar([
     ['Google Books', googleBuscar(`isbn:${isbn}`)],
     ['Open Library', olPorIsbn(isbn)],
   ])
+  if (busqueda.resultados.length || busqueda.errores.length === 2) return busqueda
+  // Segundo intento: algunas ediciones españolas tienen el ISBN mal catalogado
+  // y solo aparecen buscándolo como texto libre
+  try {
+    const libres = await googleBuscar(isbn)
+    // Solo se acepta si el ISBN coincide, o si Google devuelve un único libro para ese número
+    const fiable = libres.filter((r) => r.isbn === isbn)
+    return { ...busqueda, resultados: fiable.length ? fiable.slice(0, 1) : libres.length === 1 ? libres : [] }
+  } catch {
+    return busqueda
+  }
 }
 
 export function buscarPorTitulo(q: string): Promise<Busqueda> {
@@ -256,4 +267,121 @@ export async function descargarPortada(url: string): Promise<Blob> {
   // Open Library devuelve una imagen de 1×1 px cuando no hay portada
   if (blob.size < 1000) throw new Error('Portada vacía')
   return reducirImagen(blob)
+}
+
+// ---------- Búsqueda detallada ----------
+
+export interface Criterios {
+  titulo: string
+  autor: string
+  editorial: string
+  soloEspanol: boolean
+}
+
+export interface BusquedaDetallada extends Busqueda {
+  /** Filtros que hubo que quitar para encontrar algo */
+  filtrosQuitados: string[]
+}
+
+async function googleDetallado(c: Criterios): Promise<Resultado[]> {
+  const partes = [`intitle:${c.titulo}`, c.autor && `inauthor:${c.autor}`, c.editorial && `inpublisher:${c.editorial}`].filter(Boolean)
+  const idioma = c.soloEspanol ? '&langRestrict=es' : ''
+  const datos: { items?: GVolumen[] } = await pedir(
+    `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(partes.join(' '))}&maxResults=20&printType=books${idioma}`,
+    'json',
+  )
+  return (datos.items ?? []).map(deGoogle).filter((r): r is Resultado => r !== null)
+}
+
+async function olDetallado(c: Criterios): Promise<Resultado[]> {
+  const p = new URLSearchParams({ title: c.titulo, fields: 'title,author_name,first_publish_year,isbn,cover_i,publisher,language', limit: '15' })
+  if (c.autor) p.set('author', c.autor)
+  if (c.editorial) p.set('publisher', c.editorial)
+  if (c.soloEspanol) p.set('language', 'spa')
+  const datos: { docs: OLDoc[] } = await pedir(`https://openlibrary.org/search.json?${p}`, 'json')
+  return datos.docs.map((d) => {
+    // En Open Library una obra agrupa ediciones: se elige la editorial que coincide si la hay
+    const ed = c.editorial ? d.publisher?.find((x) => normal(x).includes(normal(c.editorial))) : undefined
+    return {
+      fuente: 'Open Library' as const,
+      titulo: d.title,
+      autores: d.author_name ?? [],
+      editorial: ed ?? d.publisher?.[0] ?? '',
+      anio: d.first_publish_year ?? null,
+      idioma: IDIOMAS[d.language?.includes('spa') ? 'spa' : (d.language?.[0] ?? '')] ?? '',
+      isbn: d.isbn?.find((i) => i.length === 13 && i.startsWith('97884')) ?? d.isbn?.find((i) => i.length === 13) ?? '',
+      sinopsis: '',
+      portadaUrl: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-L.jpg` : null,
+    }
+  })
+}
+
+const normal = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .trim()
+
+/** Puntúa un resultado según lo bien que encaja con lo que se pidió. */
+function puntuar(r: Resultado, c: Criterios): number {
+  let p = 0
+  if (normal(r.titulo).includes(normal(c.titulo))) p += 3
+  if (c.editorial && normal(r.editorial).includes(normal(c.editorial))) p += 4
+  if (c.autor && r.autores.some((a) => normal(a).includes(normal(c.autor)))) p += 2
+  if (r.idioma === 'español') p += 2
+  if (r.portadaUrl) p += 1
+  if (r.isbn) p += 1
+  return p
+}
+
+/** Quita resultados repetidos (mismo ISBN, o mismo título y editorial sin ISBN). */
+function sinRepetidos(lista: Resultado[]): Resultado[] {
+  const vistos = new Map<string, Resultado>()
+  for (const r of lista) {
+    const clave = r.isbn || `${normal(r.titulo)}|${normal(r.editorial)}`
+    const previo = vistos.get(clave)
+    vistos.set(clave, previo ? combinar([previo, r]) : r)
+  }
+  return [...vistos.values()]
+}
+
+/**
+ * Busca con título, autor y editorial. Si no hay nada, va quitando filtros
+ * (editorial, luego autor, luego idioma) y dice cuáles quitó.
+ */
+export async function buscarDetallado(criterios: Criterios): Promise<BusquedaDetallada> {
+  const intentos: [Criterios, string[]][] = [[criterios, []]]
+  let c = criterios
+  const quitados: string[] = []
+  if (c.editorial) {
+    c = { ...c, editorial: '' }
+    quitados.push('editorial')
+    intentos.push([c, [...quitados]])
+  }
+  if (c.autor) {
+    c = { ...c, autor: '' }
+    quitados.push('autor')
+    intentos.push([c, [...quitados]])
+  }
+  if (c.soloEspanol) {
+    c = { ...c, soloEspanol: false }
+    quitados.push('solo en español')
+    intentos.push([c, [...quitados]])
+  }
+
+  let ultima: Busqueda = { resultados: [], errores: [] }
+  for (const [crit, filtrosQuitados] of intentos) {
+    ultima = await juntar([
+      ['Google Books', googleDetallado(crit)],
+      ['Open Library', olDetallado(crit)],
+    ])
+    if (ultima.errores.length === 2) return { ...ultima, filtrosQuitados: [] }
+    if (ultima.resultados.length) {
+      // Se puntúa siempre contra lo que se pidió, aunque se haya relajado la búsqueda
+      const ordenados = sinRepetidos(ultima.resultados).sort((a, b) => puntuar(b, criterios) - puntuar(a, criterios))
+      return { resultados: ordenados.slice(0, 20), errores: ultima.errores, filtrosQuitados }
+    }
+  }
+  return { ...ultima, filtrosQuitados: [] }
 }

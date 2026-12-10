@@ -76,10 +76,12 @@ interface Props {
   id?: string // si se edita
   /** Portadas encontradas en internet; se descarga la primera que funcione */
   portadasCandidatas?: string[]
+  /** Foto propia ya hecha (p. ej. al buscar por portada); tiene prioridad sobre las de internet */
+  portadaInicial?: Blob
   onGuardado: (id: string, datos: DatosEjemplar, otro: boolean) => void
 }
 
-export default function FormularioEjemplar({ inicial, id, onGuardado, portadasCandidatas = [] }: Props) {
+export default function FormularioEjemplar({ inicial, id, onGuardado, portadasCandidatas = [], portadaInicial }: Props) {
   const [d, setD] = useState(inicial)
   const [codigo, setCodigo] = useState(inicial.isbn || inicial.codigoBarras)
   const [autorTxt, setAutorTxt] = useState(nombresDe(inicial.autores, 'autor'))
@@ -89,7 +91,7 @@ export default function FormularioEjemplar({ inicial, id, onGuardado, portadasCa
   const [anioTxt, setAnioTxt] = useState(inicial.anio?.toString() ?? '')
   const [precioTxt, setPrecioTxt] = useState(inicial.precio?.toString().replace('.', ',') ?? '')
   // undefined = no se toca la portada guardada; null = quitarla; Blob = nueva
-  const [portada, setPortada] = useState<Blob | null | undefined>(undefined)
+  const [portada, setPortada] = useState<Blob | null | undefined>(portadaInicial)
   const [origenPortada, setOrigenPortada] = useState<'foto' | 'url'>('foto')
   const [candidatas] = useState(portadasCandidatas)
   const [elegida, setElegida] = useState<string | null>(null)
@@ -122,7 +124,7 @@ export default function FormularioEjemplar({ inicial, id, onGuardado, portadasCa
 
   // Al llegar con resultados de búsqueda, se prueba cada portada hasta que una se descarga
   useEffect(() => {
-    if (!candidatas.length) return
+    if (!candidatas.length || portadaInicial) return
     let cancelado = false
     ;(async () => {
       for (const url of candidatas) {
@@ -269,9 +271,9 @@ export default function FormularioEjemplar({ inicial, id, onGuardado, portadasCa
         </div>
       </div>
 
-      {candidatas.length > 1 && (
+      {(candidatas.length > 1 || (portadaInicial && candidatas.length > 0)) && (
         <div className={css.candidatas}>
-          <small>Portadas encontradas: toca para elegir</small>
+          <small>{portadaInicial ? 'Se usa tu foto. Portadas de internet, por si prefieres una:' : 'Portadas encontradas: toca para elegir'}</small>
           <div>
             {candidatas.map((u) => (
               <button type="button" key={u} className={elegida === u ? css.candidataActiva : ''} onClick={() => usarCandidata(u)} disabled={descargando}>

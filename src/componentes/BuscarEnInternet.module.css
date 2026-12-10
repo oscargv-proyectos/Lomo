@@ -1,0 +1,23 @@
+.caja {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px dashed var(--borde);
+}
+.caja p {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--texto-suave);
+}
+.enlaces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.enlaces a {
+  flex: 1 1 auto;
+  min-height: 44px;
+  font-size: 0.9rem;
+}

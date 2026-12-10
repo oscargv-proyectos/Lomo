@@ -1,13 +1,16 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { Cabecera } from '../../componentes/componentes'
+import { Autocompletar, Cabecera } from '../../componentes/componentes'
+import BuscarEnInternet from '../../componentes/BuscarEnInternet'
 import Escaner from '../../componentes/Escaner'
 import { Icono } from '../../componentes/marca'
 import { db } from '../../db/db'
 import { clasificarCodigo, formatearIsbn, limpiarCodigo } from '../../db/normalizar'
 import type { DatosEjemplar, Ejemplar, TipoEjemplar } from '../../db/tipos'
-import { useGuardado } from '../../hooks/hooks'
-import { aDatos, buscarPorIsbn, buscarPorTitulo, combinar, portadasDe, type Resultado } from '../../servicios/busqueda'
+import { useGuardado, useValoresUsados } from '../../hooks/hooks'
+import { aDatos, buscarDetallado, buscarPorIsbn, combinar, portadasDe, type Criterios, type Resultado } from '../../servicios/busqueda'
+import { fotoComoPortada, leerPortada, lineaContieneEditorial } from '../../servicios/ocr'
+import { normalizarTexto } from '../../db/normalizar'
 import FormularioEjemplar, { datosSiguiente, datosVacios } from '../ejemplar/FormularioEjemplar'
 import cssFicha from '../ejemplar/Ficha.module.css'
 import cssForm from '../ejemplar/Formulario.module.css'
@@ -18,10 +21,19 @@ type Origen = 'manual' | 'escaner' | 'busqueda'
 interface EstadoFormulario {
   datos: DatosEjemplar
   portadas: string[]
+  portadaPropia?: Blob
   origen: Origen
   mensaje?: string
   existentes?: Ejemplar[]
 }
+
+/** Editoriales habituales en España, para reconocerlas en el texto de una portada */
+const EDITORIALES_CONOCIDAS = [
+  'Planeta Cómic', 'Planeta', 'Norma', 'Panini', 'ECC', 'Ivrea', 'Milky Way', 'Arechi', 'Kodai', 'Tomodomo', 'Distrito Manga',
+  'Astiberri', 'Dolmen', 'Salamandra', 'Debolsillo', 'Alfaguara', 'Anagrama', 'Minotauro', 'Nova', 'Destino', 'Seix Barral',
+  'Tusquets', 'Ediciones B', 'Plaza & Janés', 'Plaza Janés', 'Booket', 'Austral', 'Siruela', 'Acantilado', 'Lumen', 'Reservoir',
+  'Penguin', 'Random House', 'Alianza', 'Cátedra', 'Edelvives', 'Anaya', 'SM', 'Timun Mas', 'Gigamesh', 'Hidra', 'Obscura',
+]
 
 const enClaude = import.meta.env.MODE === 'artefacto'
 const AVISO_SIN_CONEXION = enClaude
@@ -33,6 +45,16 @@ export default function Anadir() {
   const [ultimoTipo, setUltimoTipo] = useGuardado<TipoEjemplar>('ultimoTipo', 'libro', 'local')
   const [escaneando, setEscaneando] = useState(false)
   const [consulta, setConsulta] = useState('')
+  const [autor, setAutor] = useState('')
+  const [editorial, setEditorial] = useState('')
+  const [soloEspanol, setSoloEspanol] = useGuardado<boolean>('soloEspanol', true, 'local')
+  const [filtrosQuitados, setFiltrosQuitados] = useState<string[]>([])
+  const [fotoPortada, setFotoPortada] = useState<Blob | null>(null)
+  const [lineasPortada, setLineasPortada] = useState<string[]>([])
+  const [leyendo, setLeyendo] = useState<number | null>(null)
+  /** ISBN escaneado que no está en las fuentes: se conserva al buscar por título */
+  const [isbnPendiente, setIsbnPendiente] = useState('')
+  const editorialesUsadas = useValoresUsados('editorial')
   const [buscando, setBuscando] = useState(false)
   const [error, setError] = useState('')
   const [resultados, setResultados] = useState<Resultado[] | null>(null)
@@ -59,6 +81,7 @@ export default function Anadir() {
   async function procesarCodigo(entrada: string, origen: Origen) {
     setEscaneando(false)
     setError('')
+    setIsbnPendiente('')
     const { isbn, codigoBarras } = clasificarCodigo(entrada)
 
     if (!isbn) {
@@ -86,18 +109,33 @@ export default function Anadir() {
         mensaje: `Datos de ${[...new Set(busqueda.resultados.map((x) => x.fuente))].join(' y ')}. Revisa el tipo y los autores antes de guardar.`,
         existentes,
       })
+    } else if (busqueda.errores.length === 2) {
+      abrirFormulario({ datos: conIsbn, portadas: [], origen, mensaje: `${AVISO_SIN_CONEXION} El ISBN ${formatearIsbn(isbn)} ya está puesto.`, existentes })
     } else {
-      const sinConexion = busqueda.errores.length === 2
-      abrirFormulario({
-        datos: conIsbn,
-        portadas: [],
-        origen,
-        mensaje: sinConexion
-          ? `${AVISO_SIN_CONEXION} El ISBN ${formatearIsbn(isbn)} ya está puesto.`
-          : `No se encontró el ISBN ${formatearIsbn(isbn)} en Open Library ni en Google Books. Es habitual con manga y cómic editados en España: rellénalo a mano.`,
-        existentes,
-      })
+      // No está en las fuentes (suele ser una edición muy nueva): se ofrece buscar por título
+      // con otra edición del mismo libro, conservando este ISBN
+      setIsbnPendiente(isbn)
+      setConsulta('')
+      setResultados(null)
+      setError(
+        `El ISBN ${formatearIsbn(isbn)} no está en Google Books ni en Open Library (pasa con ediciones recientes o españolas). ` +
+          'Escribe el título: se usarán los datos y la portada de otra edición, pero se guardará tu ISBN.',
+      )
+      if (existentes.length) setError((e) => `${e} Ojo: ya tienes un ejemplar con este ISBN.`)
+      setTimeout(() => document.getElementById('consulta')?.focus(), 50)
     }
+  }
+
+  async function buscarCon(criterios: Criterios) {
+    setBuscando(true)
+    setError('')
+    setResultados(null)
+    const busqueda = await buscarDetallado(criterios)
+    setBuscando(false)
+    setFiltrosQuitados(busqueda.filtrosQuitados)
+    if (busqueda.errores.length === 2) setError(AVISO_SIN_CONEXION)
+    else if (!busqueda.resultados.length) setError('Sin resultados. Prueba con menos palabras del título o rellénalo a mano.')
+    setResultados(busqueda.resultados)
   }
 
   async function buscar(e: FormEvent) {
@@ -107,25 +145,68 @@ export default function Anadir() {
     // Si parece un código (solo cifras, guiones o X), se trata como tal
     const codigo = limpiarCodigo(q)
     if (/^[\d\s-]+X?$/i.test(q) && codigo.length >= 8) {
+      setIsbnPendiente('')
       await procesarCodigo(q, 'busqueda')
       return
     }
-    setBuscando(true)
+    await buscarCon({ titulo: q, autor: autor.trim(), editorial: editorial.trim(), soloEspanol })
+  }
+
+  /** Foto de la portada: se lee el texto, se busca con él y la foto queda como portada. */
+  async function buscarPorFoto(archivo: File | undefined) {
+    if (!archivo) return
     setError('')
-    const busqueda = await buscarPorTitulo(q)
-    setBuscando(false)
-    if (busqueda.errores.length === 2) setError(AVISO_SIN_CONEXION)
-    else if (!busqueda.resultados.length) setError('Sin resultados. Prueba con otras palabras o rellénalo a mano.')
-    setResultados(busqueda.resultados)
+    setResultados(null)
+    setFotoPortada(archivo)
+    setLeyendo(0)
+    try {
+      const lectura = await leerPortada(archivo, setLeyendo)
+      setLeyendo(null)
+      if (!lectura.sugerencia) {
+        setError('No se ha podido leer el título en la foto. Escríbelo tú: la foto se usará igualmente como portada.')
+        return
+      }
+      // Si alguna línea es una editorial conocida, va a su campo
+      // Se prueban primero las más largas ("Planeta Cómic" antes que "Planeta")
+      const conocidas = [...new Set([...editorialesUsadas, ...EDITORIALES_CONOCIDAS])].sort((a, b) => b.length - a.length)
+      const lineaEditorial = lectura.lineas.find((l) => conocidas.some((e) => lineaContieneEditorial(l, e)))
+      const ed = lineaEditorial ? conocidas.find((e) => lineaContieneEditorial(lineaEditorial, e))! : ''
+      setConsulta(lectura.sugerencia)
+      setEditorial(ed)
+      setAutor('')
+      setLineasPortada(lectura.lineas.filter((l) => l !== lineaEditorial))
+      await buscarCon({ titulo: lectura.sugerencia, autor: '', editorial: ed, soloEspanol })
+    } catch {
+      setLeyendo(null)
+      setError(
+        enClaude
+          ? 'La lectura de portadas necesita descargar el lector de texto, y la vista de prueba de Claude no puede. Funciona en la versión instalada.'
+          : 'No se pudo leer la foto. Comprueba la conexión (la primera vez se descarga el lector de texto) o escribe el título.',
+      )
+    }
   }
 
   function elegirResultado(r: Resultado) {
-    abrirFormulario({
-      datos: aDatos(r, base()),
-      portadas: r.portadaUrl ? [r.portadaUrl] : [],
-      origen: 'busqueda',
-      mensaje: `Datos de ${r.fuente}. Revisa el tipo y los autores antes de guardar.`,
-    })
+    const conFoto = fotoPortada
+    const isbnPropio = isbnPendiente
+    ;(async () => {
+      const datos = aDatos(r, base())
+      abrirFormulario({
+        // Con un ISBN escaneado se conserva el tuyo; el año de otra edición no vale
+        datos: isbnPropio ? { ...datos, isbn: isbnPropio, anio: null } : datos,
+        portadas: r.portadaUrl ? [r.portadaUrl] : [],
+        portadaPropia: conFoto ? await fotoComoPortada(conFoto) : undefined,
+        origen: 'busqueda',
+        mensaje: isbnPropio
+          ? `Datos de otra edición (${r.fuente}). Se guarda tu ISBN ${formatearIsbn(isbnPropio)}; revisa editorial y año.`
+          : `Datos de ${r.fuente}. Revisa el tipo y los autores antes de guardar.`,
+      })
+      const isbnFinal = isbnPropio || r.isbn
+      if (isbnFinal) {
+        const existentes = await db.ejemplares.where('isbn').equals(isbnFinal).toArray()
+        if (existentes.length) setFormulario((f) => (f ? { ...f, existentes } : f))
+      }
+    })()
   }
 
   function alGuardar(id: string, datos: DatosEjemplar, otro: boolean) {
@@ -142,6 +223,11 @@ export default function Anadir() {
       // Escaneando o buscando: se vuelve a empezar, y si se escaneaba se reabre la cámara
       setFormulario(null)
       setConsulta('')
+      setAutor('')
+      setEditorial('')
+      setFotoPortada(null)
+      setLineasPortada([])
+      setIsbnPendiente('')
       if (formulario?.origen === 'escaner') setEscaneando(true)
     }
   }
@@ -173,7 +259,18 @@ export default function Anadir() {
             </div>
           )}
           {formulario.mensaje && <p className={cssForm.mensaje}>{formulario.mensaje}</p>}
-          <FormularioEjemplar key={clave} inicial={formulario.datos} portadasCandidatas={formulario.portadas} onGuardado={alGuardar} />
+          {formulario.origen !== 'manual' && formulario.portadas.length === 0 && !formulario.portadaPropia && (formulario.datos.isbn || formulario.datos.codigoBarras) && (
+            <div className={css.internetFormulario}>
+              <BuscarEnInternet isbn={formulario.datos.isbn || formulario.datos.codigoBarras} />
+            </div>
+          )}
+          <FormularioEjemplar
+            key={clave}
+            inicial={formulario.datos}
+            portadasCandidatas={formulario.portadas}
+            portadaInicial={formulario.portadaPropia}
+            onGuardado={alGuardar}
+          />
         </>
       ) : (
         <div className={css.inicio}>
@@ -187,25 +284,69 @@ export default function Anadir() {
             </span>
           </button>
 
+          <label className={`boton ${css.foto}`}>
+            <Icono nombre="camara" tamano={22} />
+            Buscar por foto de la portada
+            <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => buscarPorFoto(e.target.files?.[0])} />
+          </label>
+
           <form className={css.buscador} onSubmit={buscar}>
-            <label htmlFor="consulta">O busca por ISBN o título</label>
-            <div>
-              <input
-                id="consulta"
-                type="search"
-                enterKeyHint="search"
-                placeholder="Ej.: 9788491465331 o Dune Herbert"
-                value={consulta}
-                onChange={(e) => setConsulta(e.target.value)}
-              />
-              <button className="boton boton-principal" disabled={buscando || !consulta.trim()} aria-label="Buscar">
-                <Icono nombre="buscar" tamano={22} />
-              </button>
+            <h2>O busca por ISBN o título</h2>
+            <label htmlFor="consulta">Título o ISBN</label>
+            <input
+              id="consulta"
+              type="search"
+              enterKeyHint="search"
+              placeholder="Ej.: El nombre del viento"
+              value={consulta}
+              onChange={(e) => setConsulta(e.target.value)}
+            />
+            {isbnPendiente && (
+              <div className={css.pendiente}>
+                <span>Se guardará el ISBN {formatearIsbn(isbnPendiente)}</span>
+                <button type="button" onClick={() => setIsbnPendiente('')} aria-label="No usar este ISBN">
+                  ✕
+                </button>
+              </div>
+            )}
+            {lineasPortada.length > 0 && (
+              <div className={css.lineas}>
+                <small>Otro texto de la portada. Toca el que sea el autor:</small>
+                <div>
+                  {lineasPortada.map((l) => (
+                    <button type="button" key={l} aria-pressed={autor === l} onClick={() => setAutor(autor === l ? '' : l)}>
+                      {l}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div className={css.dosCampos}>
+              <div>
+                <label htmlFor="autorBusqueda">Autor (opcional)</label>
+                <input id="autorBusqueda" value={autor} onChange={(e) => setAutor(e.target.value)} />
+              </div>
+              <div>
+                <label htmlFor="editorialBusqueda">Editorial (opcional)</label>
+                <Autocompletar id="editorialBusqueda" valor={editorial} onCambio={setEditorial} sugerencias={[...new Set([...editorialesUsadas, ...EDITORIALES_CONOCIDAS])]} />
+              </div>
             </div>
+            <label className={css.casilla}>
+              <input type="checkbox" checked={soloEspanol} onChange={(e) => setSoloEspanol(e.target.checked)} />
+              Solo ediciones en español
+            </label>
+            <button className="boton boton-principal" disabled={buscando || !consulta.trim()}>
+              <Icono nombre="buscar" tamano={20} /> Buscar
+            </button>
           </form>
 
+          {leyendo !== null && <p className={css.estado}>Leyendo el texto de la portada… {Math.round(leyendo * 100)} %</p>}
+          {fotoPortada && leyendo === null && <p className={css.estado}>Tu foto se usará como portada del ejemplar que elijas.</p>}
           {buscando && <p className={css.estado}>Buscando en Open Library y Google Books…</p>}
           {error && <p className={css.error}>{error}</p>}
+          {resultados && resultados.length > 0 && filtrosQuitados.length > 0 && (
+            <p className={css.error}>Sin resultados con todos los datos; se muestran quitando: {filtrosQuitados.join(', ')}.</p>
+          )}
 
           {resultados && resultados.length > 0 && (
             <ul className={css.resultados}>
@@ -216,7 +357,15 @@ export default function Anadir() {
                     <div className={css.textoResultado}>
                       <strong>{r.titulo}</strong>
                       {r.autores.length > 0 && <span>{r.autores.join(', ')}</span>}
-                      <span>{[r.editorial, r.anio, r.idioma].filter(Boolean).join(' · ')}</span>
+                      <span>
+                        {r.editorial && (
+                          <em className={editorial && normalizarTexto(r.editorial).includes(normalizarTexto(editorial)) ? css.coincide : ''}>{r.editorial}</em>
+                        )}
+                        {[r.anio, r.idioma]
+                          .filter(Boolean)
+                          .map((x, i) => (i === 0 && !r.editorial ? String(x) : ` · ${x}`))
+                          .join('')}
+                      </span>
                       <small>{r.fuente}</small>
                     </div>
                   </button>
@@ -225,7 +374,14 @@ export default function Anadir() {
             </ul>
           )}
 
-          <button className={`boton ${css.manual}`} onClick={() => abrirFormulario({ datos: base(), portadas: [], origen: 'manual' })}>
+          {(resultados !== null || isbnPendiente) && error !== AVISO_SIN_CONEXION && (
+            <BuscarEnInternet titulo={consulta} autor={autor} editorial={editorial} isbn={isbnPendiente} />
+          )}
+
+          <button
+            className={`boton ${css.manual}`}
+            onClick={() => abrirFormulario({ datos: { ...base(), isbn: isbnPendiente }, portadas: [], origen: 'manual' })}
+          >
             Rellenar a mano
           </button>
           <p className={css.consejo}>
