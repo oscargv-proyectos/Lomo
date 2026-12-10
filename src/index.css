@@ -1,0 +1,137 @@
+@font-face {
+  font-family: 'Montserrat';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(@fontsource-variable/montserrat/files/montserrat-latin-wght-normal.woff2) format('woff2-variations');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Marca Lomo: azul marino, naranja de acento, marfil y azul secundario */
+:root {
+  --marino: #0b1f44;
+  --naranja: #e3642e;
+  --marfil: #f8f6ed;
+  --azul: #2e6ebe;
+
+  --fondo: var(--marino);
+  --superficie: #132a52;
+  --superficie-2: #1b3562;
+  --borde: #2a4673;
+  --texto: var(--marfil);
+  --texto-suave: #a7b3c9;
+  --acento: var(--naranja);
+  --sobre-acento: #ffffff;
+  --peligro: #ff8a78;
+  --aviso-fondo: #3b2f22;
+  --aviso-borde: #c8793f;
+  --estrella: #f4b544;
+  --c-libro: var(--azul);
+  --c-manga: var(--naranja);
+  --c-comic: #3fa36b;
+  --c-ng: #9a7fd6;
+  --alto-barra: 64px;
+
+  color-scheme: dark;
+  font-family: 'Montserrat', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--texto);
+  background: var(--fondo);
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+main {
+  max-width: 900px;
+  margin: 0 auto;
+  padding-bottom: calc(var(--alto-barra) + env(safe-area-inset-bottom) + 24px);
+}
+
+/* Campos de formulario: altura táctil cómoda y 16px+ para que iOS no haga zoom */
+input:not([type='checkbox']):not([type='file']),
+select,
+textarea {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+  background: var(--superficie);
+  font-size: 1rem;
+}
+textarea {
+  min-height: 96px;
+  resize: vertical;
+}
+input:focus,
+select:focus,
+textarea:focus {
+  outline: 2px solid var(--acento);
+  outline-offset: -1px;
+}
+
+.boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 50px;
+  padding: 0 18px;
+  border-radius: 12px;
+  border: 1px solid var(--borde);
+  background: var(--superficie);
+  color: var(--texto);
+  font-weight: 600;
+  font-family: inherit;
+  text-decoration: none;
+}
+.boton-principal {
+  background: var(--acento);
+  border-color: var(--acento);
+  color: var(--sobre-acento);
+}
+.boton-peligro {
+  color: var(--peligro);
+  border-color: var(--peligro);
+  background: transparent;
+}
+.boton-icono {
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  border: 0;
+  background: transparent;
+  color: var(--texto);
+  display: inline-grid;
+  place-items: center;
+}
+.boton-icono[aria-pressed='true'] {
+  color: var(--acento);
+}
+.boton:disabled {
+  opacity: 0.5;
+}

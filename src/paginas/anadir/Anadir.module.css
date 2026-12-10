@@ -1,0 +1,128 @@
+.inicio {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 8px 16px 16px;
+}
+
+.escanear {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 96px;
+  padding: 16px 20px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--naranja);
+  color: #fff;
+  font-family: inherit;
+  text-align: left;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.3);
+}
+.escanear span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.escanear strong {
+  font-size: 1.1rem;
+}
+.escanear small {
+  font-size: 0.85rem;
+  opacity: 0.9;
+}
+
+.buscador {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.buscador label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--texto-suave);
+}
+.buscador div {
+  display: flex;
+  gap: 8px;
+}
+.buscador input {
+  flex: 1;
+  min-width: 0;
+}
+.buscador button {
+  width: 52px;
+  padding: 0;
+}
+
+.estado,
+.error {
+  margin: 0;
+  font-size: 0.92rem;
+}
+.estado {
+  color: var(--texto-suave);
+}
+.error {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--aviso-fondo);
+  border: 1px solid var(--aviso-borde);
+}
+
+.resultados {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--borde);
+}
+.resultados button {
+  width: 100%;
+  display: flex;
+  gap: 12px;
+  padding: 10px 0;
+  border: 0;
+  border-bottom: 1px solid var(--borde);
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+}
+.miniatura {
+  width: 52px;
+  flex: none;
+  aspect-ratio: 2 / 3;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--superficie-2);
+}
+.miniatura img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.textoResultado {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.textoResultado span {
+  font-size: 0.85rem;
+  color: var(--texto-suave);
+}
+.textoResultado small {
+  font-size: 0.72rem;
+  color: var(--naranja);
+  font-weight: 600;
+}
+
+.manual {
+  width: 100%;
+}
+.consejo {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--texto-suave);
+  text-align: center;
+}

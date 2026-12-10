@@ -1,0 +1,194 @@
+/* Barra inferior */
+.barra {
+  position: fixed;
+  inset: auto 0 0 0;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  background: var(--marino);
+  border-top: 1px solid var(--borde);
+  padding-bottom: env(safe-area-inset-bottom);
+  z-index: 20;
+}
+.enlace {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: var(--alto-barra);
+  color: var(--texto-suave);
+  text-decoration: none;
+  font-size: 0.72rem;
+  font-weight: 500;
+}
+.icono {
+  display: grid;
+  place-items: center;
+  line-height: 0;
+}
+.activo {
+  color: var(--naranja);
+  font-weight: 600;
+}
+.principal .icono {
+  width: 48px;
+  height: 48px;
+  margin-top: -20px;
+  border-radius: 14px;
+  background: var(--naranja);
+  color: #fff;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.35);
+}
+.principal.activo {
+  color: var(--texto);
+}
+
+/* Cabecera */
+.cabecera {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 60px;
+  padding: env(safe-area-inset-top) 12px 0 16px;
+  background: var(--fondo);
+}
+.cabecera h1 {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.volver {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-left: -10px;
+  background: none;
+  border: 0;
+  color: var(--texto);
+}
+.accionesCabecera {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* Portada */
+.portada {
+  aspect-ratio: 2 / 3;
+  border-radius: 4px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.3);
+  overflow: hidden;
+  background: var(--superficie-2);
+}
+.portada img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.sinPortada {
+  height: 100%;
+  background: linear-gradient(160deg, var(--superficie-2), var(--superficie));
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 8px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow: hidden;
+  word-break: break-word;
+}
+.sinPortada small {
+  font-weight: 400;
+  color: var(--texto-suave);
+}
+.portada[data-tipo='manga'] .sinPortada { border-bottom: 4px solid var(--c-manga); }
+.portada[data-tipo='comic'] .sinPortada { border-bottom: 4px solid var(--c-comic); }
+.portada[data-tipo='novela-grafica'] .sinPortada { border-bottom: 4px solid var(--c-ng); }
+.portada[data-tipo='libro'] .sinPortada { border-bottom: 4px solid var(--c-libro); }
+
+/* Selector */
+.selector {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.selector button {
+  flex: 1 1 auto;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 22px;
+  border: 1px solid var(--borde);
+  background: var(--superficie);
+  color: var(--texto);
+  font-family: inherit;
+  font-weight: 500;
+}
+.selector .seleccionado {
+  background: var(--acento);
+  border-color: var(--acento);
+  color: var(--sobre-acento);
+  font-weight: 600;
+}
+
+/* Estrellas */
+.estrellas {
+  display: flex;
+  color: var(--estrella);
+  font-size: 1.2rem;
+}
+.estrellas button {
+  width: 44px;
+  height: 44px;
+  font-size: 1.7rem;
+  background: none;
+  border: 0;
+  color: inherit;
+  padding: 0;
+}
+
+/* Autocompletar */
+.autocompletar {
+  position: relative;
+}
+.sugerencias {
+  position: absolute;
+  inset: 100% 0 auto 0;
+  z-index: 15;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.15);
+  overflow: hidden;
+}
+.sugerencias button {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--borde);
+  color: var(--texto);
+  font-family: inherit;
+}
+
+.vacio {
+  padding: 32px 16px;
+  text-align: center;
+  color: var(--texto-suave);
+}

@@ -1,0 +1,206 @@
+.pestanas {
+  position: sticky;
+  top: calc(60px + env(safe-area-inset-top));
+  z-index: 9;
+  display: flex;
+  gap: 4px;
+  padding: 0 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  background: var(--fondo);
+  border-bottom: 1px solid var(--borde);
+}
+.pestanas button {
+  flex: none;
+  min-height: 46px;
+  padding: 0 12px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--texto-suave);
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+.pestanas .pestanaActiva {
+  color: var(--texto);
+  font-weight: 700;
+  border-bottom-color: var(--naranja);
+}
+
+.barraBusqueda {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 12px 0;
+  padding-left: 14px;
+  border-radius: 12px;
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  color: var(--texto-suave);
+}
+.barraBusqueda input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--texto);
+}
+.barraBusqueda input:focus {
+  outline: none;
+}
+
+.conMarca {
+  position: relative;
+}
+.marca {
+  position: absolute;
+  top: 4px;
+  right: 2px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--naranja);
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+.lema {
+  margin: 0;
+  font-size: 1.3rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--texto);
+}
+
+.panel {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 12px 12px 0;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+}
+.panel label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--texto-suave);
+  min-width: 0;
+}
+.panel select {
+  color: var(--texto);
+  font-weight: 400;
+}
+.panel > button {
+  grid-column: 1 / -1;
+}
+
+.contador {
+  margin: 12px 16px 10px;
+  font-size: 0.85rem;
+  color: var(--texto-suave);
+}
+
+.vacio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 48px 16px;
+  text-align: center;
+  color: var(--texto-suave);
+}
+
+/* Cuadrícula */
+.cuadricula {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 12px 10px;
+  margin: 0;
+  padding: 0 12px;
+  list-style: none;
+}
+.cuadricula a {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: inherit;
+  text-decoration: none;
+}
+.tituloCelda {
+  font-size: 0.8rem;
+  line-height: 1.2;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.marcaPrestado {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--naranja);
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+/* Lista */
+.lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lista a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 72px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--borde);
+  color: inherit;
+  text-decoration: none;
+}
+.miniPortada {
+  width: 44px;
+  flex: none;
+}
+.textoFila {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.textoFila > * {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.textoFila span {
+  font-size: 0.85rem;
+  color: var(--texto-suave);
+}
+.estado {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 0.75rem;
+  background: var(--superficie-2);
+}
+.estado[data-estado='leido'] {
+  background: color-mix(in srgb, var(--azul) 45%, transparent);
+}
+.estado[data-estado='leyendo'] {
+  background: color-mix(in srgb, var(--naranja) 40%, transparent);
+}
