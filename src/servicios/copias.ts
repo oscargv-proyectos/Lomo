@@ -73,6 +73,7 @@ async function construirCopia(incluirPortadas: boolean): Promise<Copia> {
       portadas.push({ ejemplarId: p.ejemplarId, origen: p.origen, dataUrl: await blobADataUrl(p.blob) })
     }
   }
+  // 'lomo' es el identificador interno del formato (nombre anterior): no cambia para no romper copias
   return { app: 'lomo', version: VERSION_COPIA, fecha: new Date().toISOString(), ejemplares, series, prestamos, portadas }
 }
 
@@ -93,13 +94,13 @@ export type ResultadoExportar = 'compartido' | 'descargado' | 'cancelado'
 export async function exportar(incluirPortadas: boolean, compartir: boolean): Promise<ResultadoExportar> {
   const copia = await construirCopia(incluirPortadas)
   const texto = JSON.stringify(copia)
-  const base = `lomo-${copia.fecha.slice(0, 10)}${incluirPortadas ? '' : '-sin-portadas'}`
+  const base = `entrelomos-${copia.fecha.slice(0, 10)}${incluirPortadas ? '' : '-sin-portadas'}`
 
   if (compartir) {
     const archivo = new File([texto], `${base}.txt`, { type: 'text/plain' })
     if (navigator.canShare?.({ files: [archivo] })) {
       try {
-        await navigator.share({ files: [archivo], title: 'Copia de Lomo' })
+        await navigator.share({ files: [archivo], title: 'Copia de EntreLomos' })
         await marcarCopiaHecha(copia.fecha)
         return 'compartido'
       } catch (e) {
@@ -158,13 +159,13 @@ export async function leerCopia(archivo: File): Promise<{ copia: Copia; resumen:
   try {
     datos = JSON.parse(await archivo.text())
   } catch {
-    throw new Error('El archivo no es una copia de Lomo (no se puede leer).')
+    throw new Error('El archivo no es una copia de EntreLomos (no se puede leer).')
   }
   if (!datos || (datos.app !== 'lomo' && datos.app !== 'mi-biblioteca') || !Array.isArray(datos.ejemplares)) {
-    throw new Error('El archivo no es una copia de Lomo.')
+    throw new Error('El archivo no es una copia de EntreLomos.')
   }
   if ((datos.version ?? 1) > VERSION_COPIA) {
-    throw new Error('Esta copia es de una versión más nueva de Lomo. Actualiza la app y vuelve a intentarlo.')
+    throw new Error('Esta copia es de una versión más nueva de EntreLomos. Actualiza la app y vuelve a intentarlo.')
   }
   const copia: Copia = {
     app: 'lomo',

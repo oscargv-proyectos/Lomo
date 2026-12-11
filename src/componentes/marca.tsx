@@ -1,5 +1,8 @@
+/** Nombre de la app, en un solo sitio */
+export const NOMBRE_APP = 'EntreLomos'
+
 /**
- * Marca Lomo: tres lomos en perspectiva, el central en naranja.
+ * Marca EntreLomos: tres lomos en perspectiva, el central en naranja.
  * `claro` dibuja los lomos laterales en marfil, para fondos azul marino.
  */
 export function LogoLomo({ tamano = 32, claro = true }: { tamano?: number; claro?: boolean }) {
@@ -23,7 +26,8 @@ export function MarcaLomo({ tamano = 30 }: { tamano?: number }) {
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: tamano * 0.35 }}>
       <LogoLomo tamano={tamano} />
-      <span style={{ fontWeight: 700, fontSize: tamano * 0.95, letterSpacing: '0.02em', lineHeight: 1 }}>LOMO</span>
+      {/* Mayúsculas y minúsculas: así se lee «Entre Lomos» de un vistazo */}
+      <span style={{ fontWeight: 700, fontSize: `min(${tamano * 0.8}px, 6.1vw)`, letterSpacing: '0.01em', lineHeight: 1, whiteSpace: 'nowrap' }}>{NOMBRE_APP}</span>
     </span>
   )
 }

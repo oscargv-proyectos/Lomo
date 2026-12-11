@@ -9,6 +9,7 @@ import { ESTADOS, FORMATOS, TIPOS, type Autor, type DatosEjemplar, type Ejemplar
 import { useBlobUrl, useNombresAutores, usePortadaUrl, useValoresUsados } from '../../hooks/hooks'
 import { reducirImagen } from '../../servicios/portadas'
 import { descargarPortada } from '../../servicios/busqueda'
+import { leerSinopsis } from '../../servicios/ocr'
 import css from './Formulario.module.css'
 
 const FORMATOS_POR_TIPO: Record<TipoEjemplar, string[]> = {
@@ -96,6 +97,8 @@ export default function FormularioEjemplar({ inicial, id, onGuardado, portadasCa
   const [candidatas] = useState(portadasCandidatas)
   const [elegida, setElegida] = useState<string | null>(null)
   const [descargando, setDescargando] = useState(false)
+  const [leyendoSinopsis, setLeyendoSinopsis] = useState<number | null>(null)
+  const [avisoSinopsis, setAvisoSinopsis] = useState('')
   const [duplicados, setDuplicados] = useState<Ejemplar[] | null>(null)
   const [error, setError] = useState('')
   const [guardando, setGuardando] = useState(false)
@@ -176,6 +179,31 @@ export default function FormularioEjemplar({ inicial, id, onGuardado, portadasCa
       setD((p) => ({ ...p, portadaUrl: '' }))
     } catch {
       setError('No se pudo leer la imagen. Prueba con otra foto (JPG o PNG).')
+    }
+  }
+
+  /** Foto de la contraportada o la solapa → texto en el campo Sinopsis. */
+  async function leerSinopsisDeFoto(archivo: File | undefined) {
+    if (!archivo) return
+    setAvisoSinopsis('')
+    setLeyendoSinopsis(0)
+    try {
+      const texto = await leerSinopsis(archivo, setLeyendoSinopsis)
+      if (!texto) {
+        setAvisoSinopsis('No se ha encontrado texto legible. Prueba con la foto más cerca, recta y sin reflejos.')
+        return
+      }
+      // Si ya había algo, se añade debajo (por si la sinopsis sigue en la solapa)
+      setD((p) => ({ ...p, sinopsis: p.sinopsis.trim() ? `${p.sinopsis.trim()}\n\n${texto}` : texto }))
+      setAvisoSinopsis('Revisa el texto: puede haber alguna letra mal leída.')
+    } catch {
+      setAvisoSinopsis(
+        import.meta.env.MODE === 'artefacto'
+          ? 'La vista de prueba de Claude no puede descargar el lector de texto. Funciona en la versión instalada.'
+          : 'No se pudo leer la foto. La primera vez hace falta conexión para descargar el lector de texto.',
+      )
+    } finally {
+      setLeyendoSinopsis(null)
     }
   }
 
@@ -361,8 +389,30 @@ export default function FormularioEjemplar({ inicial, id, onGuardado, portadasCa
         <Autocompletar id="ubicacion" valor={d.ubicacion} onCambio={(v) => cambiar('ubicacion', v)} sugerencias={ubicaciones} />
       </Campo>
 
-      <details className={css.masDatos} open={!!(codigo || anioTxt || precioTxt || d.notas || d.sinopsis)}>
-        <summary>Más datos: ISBN, año, idioma, sinopsis, precio, notas</summary>
+      <div className={css.campo}>
+        <div className={css.cabeceraCampo}>
+          <label htmlFor="sinopsis">Sinopsis</label>
+          <label className={css.botonPequeno}>
+            <Icono nombre="camara" tamano={18} /> {leyendoSinopsis !== null ? `Leyendo… ${Math.round(leyendoSinopsis * 100)} %` : 'Leer con la cámara'}
+            <input
+              type="file"
+              accept="image/*"
+              capture="environment"
+              hidden
+              disabled={leyendoSinopsis !== null}
+              onChange={(e) => {
+                leerSinopsisDeFoto(e.target.files?.[0])
+                e.target.value = ''
+              }}
+            />
+          </label>
+        </div>
+        <textarea id="sinopsis" rows={d.sinopsis ? 8 : 3} value={d.sinopsis} onChange={(e) => cambiar('sinopsis', e.target.value)} placeholder="Foto a la contraportada o la solapa, o pégala aquí" />
+        {avisoSinopsis && <small>{avisoSinopsis}</small>}
+      </div>
+
+      <details className={css.masDatos} open={!!(codigo || anioTxt || precioTxt || d.notas)}>
+        <summary>Más datos: ISBN, año, idioma, precio, notas</summary>
 
         <Campo
           etiqueta="ISBN o código de barras"
@@ -386,10 +436,6 @@ export default function FormularioEjemplar({ inicial, id, onGuardado, portadasCa
             <Autocompletar id="idioma" valor={d.idioma} onCambio={(v) => cambiar('idioma', v)} sugerencias={idiomas.length ? idiomas : ['español', 'inglés', 'catalán', 'francés']} />
           </Campo>
         </div>
-
-        <Campo etiqueta="Sinopsis" htmlFor="sinopsis">
-          <textarea id="sinopsis" rows={5} value={d.sinopsis} onChange={(e) => cambiar('sinopsis', e.target.value)} />
-        </Campo>
 
         <Campo etiqueta="Precio (€)" htmlFor="precio">
           <input id="precio" inputMode="decimal" value={precioTxt} onChange={(e) => setPrecioTxt(e.target.value)} />

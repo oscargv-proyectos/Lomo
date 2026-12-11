@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link } from 'react-router'
 import { Cabecera } from '../../componentes/componentes'
-import { LogoLomo } from '../../componentes/marca'
+import { LogoLomo, NOMBRE_APP } from '../../componentes/marca'
 import { db, leerAjuste, pedirPersistencia } from '../../db/db'
 import css from './Mas.module.css'
 
@@ -27,7 +27,7 @@ export default function Mas() {
         <div className={css.marca}>
           <LogoLomo tamano={56} />
           <div>
-            <strong>LOMO</strong>
+            <strong>{NOMBRE_APP}</strong>
             <span>Tu colección, en orden.</span>
           </div>
         </div>

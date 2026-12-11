@@ -1,4 +1,4 @@
-# Lomo
+# EntreLomos
 
 *Tu colección, en orden.*
 
@@ -14,6 +14,18 @@ npm run build   # comprueba tipos y genera dist/
 ```
 
 Con `npm run movil`, abre en el móvil la dirección `https://<ip-del-ordenador>:5173` que muestra la terminal. El certificado es autofirmado, así que hay que aceptar el aviso del navegador.
+
+## Clave de Google Books (opcional)
+
+La app funciona sin ella: los datos vienen de Open Library y la sinopsis se puede leer con la cámara. Con clave, Google Books aporta además la sinopsis automática. La clave va en Vercel, no en los móviles: si la pones, la aprovecha cualquiera que use tu dirección de la app.
+
+Sin clave, Google Books suele responder 429 porque su cupo anónimo compartido se agota. Con una clave propia (gratuita, 1.000 consultas al día):
+
+1. En https://console.cloud.google.com crea un proyecto, activa **Books API** y crea una **clave de API** (Credenciales → Crear credenciales → Clave de API). Restríngela a «Books API».
+2. En Vercel: Settings → Environment Variables → `GOOGLE_BOOKS_API_KEY` = tu clave (Production y Preview).
+3. Vuelve a desplegar (Deployments → Redeploy).
+
+La clave solo la usa `api/proxy.ts` en el servidor; nunca llega al móvil.
 
 ## Búsqueda y proxy
 

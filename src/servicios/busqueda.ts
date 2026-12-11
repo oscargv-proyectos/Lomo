@@ -18,6 +18,12 @@ export interface Resultado {
   isbn: string
   sinopsis: string
   portadaUrl: string | null
+  /** Serie y número si la fuente los da (ficha de edición de Open Library, o Google) */
+  serie?: string
+  numero?: number | null
+  formato?: string
+  /** Identificador de serie de Google, para pedir su nombre aparte */
+  serieGoogle?: string
 }
 
 const TIEMPO_MAXIMO = 9000
@@ -26,14 +32,31 @@ async function pedir(url: string, como: 'json' | 'blob') {
   const intentar = async (u: string) => {
     const r = await fetch(u, { signal: AbortSignal.timeout(TIEMPO_MAXIMO) })
     if (!r.ok) throw new Error(`HTTP ${r.status}`)
+    // Sin función de Vercel (npm run dev, vista previa) /api/proxy devuelve la propia app
+    if (u.startsWith('/api/') && r.headers.get('content-type')?.includes('text/html')) throw new Error('SIN_PROXY')
     return como === 'json' ? r.json() : r.blob()
   }
+  const porProxy = `/api/proxy?url=${encodeURIComponent(url)}`
+
+  // La API de Google Books sin clave agota su cupo compartido casi a diario (error 429).
+  // Por eso va por el proxy, que añade tu clave (GOOGLE_BOOKS_API_KEY en Vercel).
+  // Si no hay proxy (npm run dev), se intenta directo.
+  if (url.startsWith('https://www.googleapis.com/')) {
+    try {
+      return await intentar(porProxy)
+    } catch (e) {
+      const sinProxy = e instanceof TypeError || (e instanceof Error && /HTTP (404|405)|SIN_PROXY/.test(e.message))
+      if (!sinProxy) throw e
+      return intentar(url)
+    }
+  }
+
   try {
     return await intentar(url)
   } catch (e) {
     // Un 404 real no se reintenta; un fallo de red/CORS sí
     if (e instanceof Error && e.message.startsWith('HTTP 404')) throw e
-    return intentar(`/api/proxy?url=${encodeURIComponent(url)}`)
+    return intentar(porProxy)
   }
 }
 
@@ -85,8 +108,10 @@ async function olPorIsbn(isbn: string): Promise<Resultado[]> {
   )
   const l = datos[`ISBN:${isbn}`]
   if (!l?.title) return []
+  const edicion = await olEdicion(isbn)
   return [
     {
+      ...edicion,
       fuente: 'Open Library',
       titulo: l.subtitle ? `${l.title}: ${l.subtitle}` : l.title,
       autores: l.authors?.map((a) => a.name) ?? [],
@@ -94,10 +119,49 @@ async function olPorIsbn(isbn: string): Promise<Resultado[]> {
       anio: anioDe(l.publish_date),
       idioma: '',
       isbn,
-      sinopsis: '',
+      sinopsis: edicion.sinopsis ?? '',
       portadaUrl: l.cover?.large ?? l.cover?.medium ?? null,
     },
   ]
+}
+
+interface OLEdicion {
+  series?: string[]
+  physical_format?: string
+  description?: string | { value: string }
+}
+
+/** Colecciones de editorial que Open Library guarda como "serie" y no lo son. */
+const COLECCIONES = /^(best ?seller|bestseller|nova|booket|austral|contempor[aá]nea|debolsillo|bolsillo|narrativa|ficci[oó]n|biblioteca|colecci[oó]n|serie|novela|literatura|gran angular|barco de vapor|punto de lectura|zeta|byblos|minotauro|timun mas|alfaguara|destino|tusquets|andanzas|compactos|panorama de narrativas)\b/i
+
+/** "El archivo de las tormentas ; 1" / "Mistborn, 2" / "Saga #3" → serie y número. */
+export function leerSerieOL(texto: string): { serie: string; numero: number | null } | null {
+  const m = texto.match(/^(.+?)\s*(?:[;,#]|\bn[º°o]\.?|\bvol\.?|\btomo)\s*(\d{1,3}(?:[.,]\d)?)\s*\.?$/i)
+  const serie = (m ? m[1] : texto).replace(/[\s;,.]+$/, '').trim()
+  const numero = m ? Number(m[2].replace(',', '.')) : null
+  if (!serie || COLECCIONES.test(serie)) return null
+  // Números muy altos suelen ser el número de colección de la editorial, no de la saga
+  if (numero !== null && numero > 200) return null
+  return { serie, numero }
+}
+
+export function formatoDe(texto = ''): string {
+  if (/mass market|bolsillo|pocket/i.test(texto)) return 'bolsillo'
+  if (/hard|tapa dura|carton|encuadernaci[oó]n en tapa dura/i.test(texto)) return 'tapa dura'
+  if (/paper|soft|tapa blanda|r[uú]stica/i.test(texto)) return 'rústica'
+  return ''
+}
+
+/** Ficha de la edición en Open Library: trae serie y formato que la otra consulta no da. */
+async function olEdicion(isbn: string): Promise<Partial<Resultado>> {
+  try {
+    const e: OLEdicion = await pedir(`https://openlibrary.org/isbn/${isbn}.json`, 'json')
+    const serie = e.series?.map(leerSerieOL).find((x) => x !== null)
+    const descripcion = typeof e.description === 'string' ? e.description : (e.description?.value ?? '')
+    return { ...(serie ? { serie: serie.serie, numero: serie.numero } : {}), formato: formatoDe(e.physical_format), sinopsis: descripcion }
+  } catch {
+    return {}
+  }
 }
 
 interface OLDoc {
@@ -142,6 +206,7 @@ interface GVolumen {
     language?: string
     industryIdentifiers?: { type: string; identifier: string }[]
     imageLinks?: { thumbnail?: string; smallThumbnail?: string }
+    seriesInfo?: { bookDisplayNumber?: string; volumeSeries?: { seriesId?: string; orderNumber?: number }[] }
   }
 }
 
@@ -160,6 +225,24 @@ function deGoogle(v: GVolumen): Resultado | null {
     sinopsis: limpiarHtml(i.description),
     // Versión algo más grande y siempre por HTTPS, sin la esquina doblada
     portadaUrl: miniatura ? miniatura.replace('http://', 'https://').replace('&edge=curl', '').replace('zoom=1', 'zoom=2') : null,
+    ...serieDeGoogle(i.seriesInfo),
+  }
+}
+
+function serieDeGoogle(info?: GVolumen['volumeInfo']['seriesInfo']): Partial<Resultado> {
+  const serie = info?.volumeSeries?.[0]
+  if (!serie?.seriesId) return {}
+  const numero = Number(info?.bookDisplayNumber ?? serie.orderNumber)
+  return { serieGoogle: serie.seriesId, numero: Number.isFinite(numero) && numero > 0 ? numero : null }
+}
+
+/** Google solo da el identificador de la serie: el nombre se pide aparte. */
+async function nombreSerieGoogle(id: string): Promise<string> {
+  try {
+    const d: { series?: { title?: string }[] } = await pedir(`https://www.googleapis.com/books/v1/series/get?series_id=${encodeURIComponent(id)}`, 'json')
+    return d.series?.[0]?.title ?? ''
+  } catch {
+    return ''
   }
 }
 
@@ -188,22 +271,22 @@ async function juntar(peticiones: [Resultado['fuente'], Promise<Resultado[]>][])
   return busqueda
 }
 
+async function googlePorIsbn(isbn: string): Promise<Resultado[]> {
+  const conPrefijo = await googleBuscar(`isbn:${isbn}`)
+  if (conPrefijo.length) return conPrefijo
+  // Segundo intento como texto libre: algunas ediciones solo aparecen así
+  const libres = await googleBuscar(isbn)
+  // Solo vale si el ISBN coincide, o si Google devuelve un único libro para ese número
+  const fiables = libres.filter((r) => r.isbn === isbn)
+  return fiables.length ? fiables.slice(0, 1) : libres.length === 1 ? libres : []
+}
+
 export async function buscarPorIsbn(isbn: string): Promise<Busqueda> {
   const busqueda = await juntar([
-    ['Google Books', googleBuscar(`isbn:${isbn}`)],
+    ['Google Books', googlePorIsbn(isbn)],
     ['Open Library', olPorIsbn(isbn)],
   ])
-  if (busqueda.resultados.length || busqueda.errores.length === 2) return busqueda
-  // Segundo intento: algunas ediciones españolas tienen el ISBN mal catalogado
-  // y solo aparecen buscándolo como texto libre
-  try {
-    const libres = await googleBuscar(isbn)
-    // Solo se acepta si el ISBN coincide, o si Google devuelve un único libro para ese número
-    const fiable = libres.filter((r) => r.isbn === isbn)
-    return { ...busqueda, resultados: fiable.length ? fiable.slice(0, 1) : libres.length === 1 ? libres : [] }
-  } catch {
-    return busqueda
-  }
+  return busqueda
 }
 
 export function buscarPorTitulo(q: string): Promise<Busqueda> {
@@ -225,8 +308,41 @@ export function combinar(resultados: Resultado[]): Resultado {
     r.isbn ||= o.isbn
     // Nos quedamos con la sinopsis más completa
     if (o.sinopsis.length > r.sinopsis.length) r.sinopsis = o.sinopsis
+    if (!r.serie && o.serie) {
+      r.serie = o.serie
+      r.numero = o.numero ?? r.numero
+    }
+    r.formato ||= o.formato
+    r.serieGoogle ||= o.serieGoogle
+    if ((r.numero === undefined || r.numero === null) && o.numero) r.numero = o.numero
   }
   return r
+}
+
+/**
+ * Al elegir un resultado de una búsqueda por título: si le faltan serie, formato o sinopsis
+ * y tiene ISBN, se completan con la ficha de la edición de Open Library.
+ */
+export async function enriquecer(r: Resultado): Promise<Resultado> {
+  let completo = r
+  if (r.isbn && (!r.serie || !r.formato || !r.sinopsis)) {
+    const e = await olEdicion(r.isbn)
+    completo = {
+      ...r,
+      serie: r.serie || e.serie,
+      numero: r.serie ? r.numero : (e.numero ?? r.numero),
+      formato: r.formato || e.formato,
+      sinopsis: r.sinopsis || e.sinopsis || '',
+    }
+  }
+  return completarSerie(completo)
+}
+
+/** Si solo tenemos el identificador de serie de Google, se pide su nombre. */
+export async function completarSerie(r: Resultado): Promise<Resultado> {
+  if (r.serie || !r.serieGoogle) return r
+  const nombre = await nombreSerieGoogle(r.serieGoogle)
+  return nombre ? { ...r, serie: nombre } : r
 }
 
 /** Todas las portadas distintas de los resultados, para elegir. */
@@ -244,7 +360,9 @@ export function separarSerie(titulo: string): { serie: string; numero: number | 
 
 /** Convierte un resultado en datos de formulario, conservando lo que ya hubiera. */
 export function aDatos(r: Resultado, base: DatosEjemplar): DatosEjemplar {
-  const { serie, numero } = separarSerie(r.titulo)
+  const delTitulo = separarSerie(r.titulo)
+  const serie = r.serie || delTitulo.serie
+  const numero = r.serie ? (r.numero ?? null) : delTitulo.numero
   const tieneRoles = base.tipo !== 'libro'
   return {
     ...base,
@@ -258,6 +376,7 @@ export function aDatos(r: Resultado, base: DatosEjemplar): DatosEjemplar {
     sinopsis: r.sinopsis,
     serieNombre: serie || base.serieNombre,
     numero: numero ?? base.numero,
+    formato: r.formato || base.formato,
   }
 }
 
@@ -284,7 +403,9 @@ export interface BusquedaDetallada extends Busqueda {
 }
 
 async function googleDetallado(c: Criterios): Promise<Resultado[]> {
-  const partes = [`intitle:${c.titulo}`, c.autor && `inauthor:${c.autor}`, c.editorial && `inpublisher:${c.editorial}`].filter(Boolean)
+  // intitle:/inauthor: devuelven 0 resultados desde octubre de 2026 (fallo de Google sin resolver):
+  // se busca como texto normal y luego se ordena por coincidencia
+  const partes = [c.titulo, c.autor, c.editorial].filter(Boolean)
   const idioma = c.soloEspanol ? '&langRestrict=es' : ''
   const datos: { items?: GVolumen[] } = await pedir(
     `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(partes.join(' '))}&maxResults=20&printType=books${idioma}`,

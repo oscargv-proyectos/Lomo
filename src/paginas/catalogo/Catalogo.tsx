@@ -119,7 +119,7 @@ export default function Catalogo() {
   if (datos.ejemplares.length === 0) {
     return (
       <>
-        <Cabecera titulo={<MarcaLomo tamano={34} />} />
+        <Cabecera titulo={<MarcaLomo tamano={33} />} />
         <div className={css.vacio}>
           <p className={css.lema}>Tu colección, en orden.</p>
           <p>Todavía no hay nada en tu biblioteca.</p>
@@ -133,7 +133,7 @@ export default function Catalogo() {
 
   return (
     <>
-      <Cabecera titulo={<MarcaLomo tamano={34} />}>
+      <Cabecera titulo={<MarcaLomo tamano={33} />}>
         <button
           className="boton-icono"
           aria-label="Buscar"

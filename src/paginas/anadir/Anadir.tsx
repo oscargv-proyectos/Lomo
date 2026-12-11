@@ -8,7 +8,7 @@ import { db } from '../../db/db'
 import { clasificarCodigo, formatearIsbn, limpiarCodigo } from '../../db/normalizar'
 import type { DatosEjemplar, Ejemplar, TipoEjemplar } from '../../db/tipos'
 import { useGuardado, useValoresUsados } from '../../hooks/hooks'
-import { aDatos, buscarDetallado, buscarPorIsbn, combinar, portadasDe, type Criterios, type Resultado } from '../../servicios/busqueda'
+import { aDatos, buscarDetallado, buscarPorIsbn, combinar, completarSerie, enriquecer, portadasDe, type Criterios, type Resultado } from '../../servicios/busqueda'
 import type { Compartido } from '../../servicios/compartir'
 import { fotoComoPortada, leerPortada, lineaContieneEditorial } from '../../servicios/ocr'
 import { normalizarTexto } from '../../db/normalizar'
@@ -23,6 +23,8 @@ interface EstadoFormulario {
   datos: DatosEjemplar
   portadas: string[]
   portadaPropia?: Blob
+  /** No se encontró nada en las fuentes: se ofrecen los enlaces para buscar en internet */
+  sinDatos?: boolean
   origen: Origen
   mensaje?: string
   existentes?: Ejemplar[]
@@ -37,6 +39,12 @@ const EDITORIALES_CONOCIDAS = [
 ]
 
 const enClaude = import.meta.env.MODE === 'artefacto'
+
+/**
+ * Sin sinopsis (normalmente porque Google Books no ha respondido): una pista sencilla,
+ * sin tecnicismos. La clave de Google Books es opcional y se explica en el README.
+ */
+const PISTA_SINOPSIS = 'No se ha encontrado la sinopsis: puedes leerla de la contraportada con «Leer con la cámara».'
 const AVISO_SIN_CONEXION = enClaude
   ? 'La vista de prueba dentro de Claude no puede conectarse a otras webs. La búsqueda funciona en la versión instalada.'
   : 'No se pudo contactar con Open Library ni Google Books. Revisa la conexión.'
@@ -110,6 +118,7 @@ export default function Anadir() {
         datos: { ...base(), codigoBarras },
         portadas: [],
         origen,
+        sinDatos: true,
         mensaje: `El código ${codigoBarras} no es un ISBN (suele pasar con las grapas). Open Library y Google Books no lo tienen: rellénalo a mano.`,
         existentes: await db.ejemplares.where('codigoBarras').equals(codigoBarras).toArray(),
       })
@@ -122,16 +131,19 @@ export default function Anadir() {
 
     const conIsbn = { ...base(), isbn }
     if (busqueda.resultados.length) {
-      const r = combinar(busqueda.resultados)
+      const r = await completarSerie(combinar(busqueda.resultados))
+      const datosEncontrados = aDatos({ ...r, isbn }, conIsbn)
       abrirFormulario({
-        datos: aDatos({ ...r, isbn }, conIsbn),
+        datos: datosEncontrados,
         portadas: portadasDe(busqueda.resultados),
         origen,
-        mensaje: `Datos de ${[...new Set(busqueda.resultados.map((x) => x.fuente))].join(' y ')}. Revisa el tipo y los autores antes de guardar.`,
+        mensaje:
+          `Datos de ${[...new Set(busqueda.resultados.map((x) => x.fuente))].join(' y ')}. Revisa el tipo y los autores antes de guardar.` +
+          (datosEncontrados.sinopsis ? '' : ` ${PISTA_SINOPSIS}`),
         existentes,
       })
     } else if (busqueda.errores.length === 2) {
-      abrirFormulario({ datos: conIsbn, portadas: [], origen, mensaje: `${AVISO_SIN_CONEXION} El ISBN ${formatearIsbn(isbn)} ya está puesto.`, existentes })
+      abrirFormulario({ datos: conIsbn, portadas: [], origen, sinDatos: true, mensaje: `${AVISO_SIN_CONEXION} El ISBN ${formatearIsbn(isbn)} ya está puesto.`, existentes })
     } else {
       // No está en las fuentes (suele ser una edición muy nueva): se ofrece buscar por título
       // con otra edición del mismo libro, conservando este ISBN
@@ -218,16 +230,17 @@ export default function Anadir() {
     const conFoto = fotoPortada
     const isbnPropio = isbnPendiente
     ;(async () => {
-      const datos = aDatos(r, base())
+      const datos = aDatos(await enriquecer(r), base())
       abrirFormulario({
         // Con un ISBN escaneado se conserva el tuyo; el año de otra edición no vale
         datos: isbnPropio ? { ...datos, isbn: isbnPropio, anio: null } : datos,
         portadas: r.portadaUrl ? [r.portadaUrl] : [],
         portadaPropia: conFoto ? await fotoComoPortada(conFoto) : undefined,
         origen: 'busqueda',
-        mensaje: isbnPropio
-          ? `Datos de otra edición (${r.fuente}). Se guarda tu ISBN ${formatearIsbn(isbnPropio)}; revisa editorial y año.`
-          : `Datos de ${r.fuente}. Revisa el tipo y los autores antes de guardar.`,
+        mensaje:
+          (isbnPropio
+            ? `Datos de otra edición (${r.fuente}). Se guarda tu ISBN ${formatearIsbn(isbnPropio)}; revisa editorial y año.`
+            : `Datos de ${r.fuente}. Revisa el tipo y los autores antes de guardar.`) + (datos.sinopsis ? '' : ` ${PISTA_SINOPSIS}`),
       })
       const isbnFinal = isbnPropio || r.isbn
       if (isbnFinal) {
@@ -287,7 +300,7 @@ export default function Anadir() {
             </div>
           )}
           {formulario.mensaje && <p className={cssForm.mensaje}>{formulario.mensaje}</p>}
-          {formulario.origen !== 'manual' && formulario.portadas.length === 0 && !formulario.portadaPropia && (formulario.datos.isbn || formulario.datos.codigoBarras) && (
+          {formulario.sinDatos && (formulario.datos.isbn || formulario.datos.codigoBarras) && (
             <div className={css.internetFormulario}>
               <BuscarEnInternet isbn={formulario.datos.isbn || formulario.datos.codigoBarras} />
             </div>

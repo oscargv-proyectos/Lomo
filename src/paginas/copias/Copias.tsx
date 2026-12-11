@@ -171,7 +171,7 @@ export default function Copias() {
 
         <section className={css.tarjeta}>
           <h2>Importar</h2>
-          <p className={css.ayuda}>Elige un archivo de copia de Lomo (.json o .txt). Antes de cambiar nada verás qué contiene.</p>
+          <p className={css.ayuda}>Elige un archivo de copia de EntreLomos (.json o .txt). Antes de cambiar nada verás qué contiene.</p>
           <label className="boton">
             Elegir archivo de copia
             <input type="file" accept=".json,.txt,application/json,text/plain" hidden onChange={(e) => elegirArchivo(e.target.files?.[0])} onClick={(e) => (e.currentTarget.value = '')} />
