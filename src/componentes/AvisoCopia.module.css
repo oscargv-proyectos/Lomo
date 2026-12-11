@@ -1,0 +1,22 @@
+.aviso {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 12px 12px 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--aviso-fondo);
+  border: 1px solid var(--aviso-borde);
+}
+.aviso p {
+  margin: 0;
+  font-size: 0.9rem;
+}
+.aviso div {
+  display: flex;
+  gap: 10px;
+}
+.aviso div > * {
+  flex: 1;
+  min-height: 44px;
+}

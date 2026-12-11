@@ -29,5 +29,14 @@
       "purpose": "maskable"
     }
   ],
-  "id": "/"
+  "id": "/",
+  "share_target": {
+    "action": "/compartir",
+    "method": "GET",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  }
 }

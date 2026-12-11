@@ -6,6 +6,7 @@ import { borrarEjemplar, db } from '../../db/db'
 import { formatearIsbn, hoy } from '../../db/normalizar'
 import { ESTADOS, TIPOS, type Autor, type EstadoLectura } from '../../db/tipos'
 import { usePortadaUrl } from '../../hooks/hooks'
+import SeccionPrestamo from './SeccionPrestamo'
 import css from './Ficha.module.css'
 
 /** "Guion y dibujo: X" si coinciden; si no, cada rol por separado. */
@@ -87,7 +88,9 @@ export default function Ficha() {
             <h2 className={css.titulo}>{e.titulo}</h2>
             {serie && (
               <p className={css.serie}>
-                {serie.nombre}
+                <Link to={`/series/${serie.id}`} className={css.serieEnlace}>
+                  {serie.nombre}
+                </Link>
                 {e.numero !== null && ` · nº ${e.numero.toLocaleString('es-ES')}`}
               </p>
             )}
@@ -133,6 +136,8 @@ export default function Ficha() {
         </dl>
 
         {e.notas && <p className={css.notas}>{e.notas}</p>}
+
+        <SeccionPrestamo ejemplarId={e.id} />
 
         {confirmando ? (
           <div className={css.confirmar}>

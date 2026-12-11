@@ -70,7 +70,7 @@ main {
 }
 
 /* Campos de formulario: altura táctil cómoda y 16px+ para que iOS no haga zoom */
-input:not([type='checkbox']):not([type='file']),
+input:not([type='checkbox']):not([type='file']):not([type='radio']),
 select,
 textarea {
   width: 100%;

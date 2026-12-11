@@ -1,0 +1,244 @@
+.vacio {
+  padding: 40px 24px;
+  text-align: center;
+  color: var(--texto-suave);
+}
+
+.barra {
+  display: flex;
+  gap: 8px;
+  padding: 4px 12px 0;
+}
+.barra input {
+  flex: 1;
+  min-width: 0;
+}
+.barra select {
+  width: auto;
+  flex: none;
+}
+.contador {
+  margin: 10px 16px;
+  font-size: 0.85rem;
+  color: var(--texto-suave);
+}
+
+.lista {
+  margin: 0;
+  padding: 0 12px;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.lista a {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  color: inherit;
+  text-decoration: none;
+}
+.cabeceraSerie {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.tipo {
+  flex: none;
+  font-size: 0.75rem;
+  color: var(--texto-suave);
+}
+.progreso {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--superficie-2);
+  overflow: hidden;
+}
+.progreso span {
+  display: block;
+  height: 100%;
+  background: var(--naranja);
+  border-radius: 3px;
+}
+.detalle {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.85rem;
+  color: var(--texto-suave);
+}
+.faltan {
+  color: var(--texto);
+}
+.completa {
+  color: #6fd39b;
+  font-weight: 600;
+}
+
+/* Detalle */
+.contenido {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 0 16px 16px;
+}
+.resumen {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.resumen div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 12px 6px;
+  border-radius: 12px;
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+}
+.resumen strong {
+  font-size: 1.6rem;
+  line-height: 1.1;
+}
+.resumen span {
+  font-size: 0.8rem;
+  color: var(--texto-suave);
+}
+.estadoSerie {
+  margin: -6px 0 0;
+  font-size: 0.85rem;
+  color: var(--texto-suave);
+}
+.faltanCaja {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--aviso-fondo);
+  border: 1px solid var(--aviso-borde);
+}
+.subtitulo {
+  margin: 0 0 10px;
+  font-size: 1rem;
+}
+
+.rejilla {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rejilla a,
+.rejilla button {
+  display: grid;
+  place-items: center;
+  height: 48px;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.tengo {
+  background: var(--superficie-2);
+  color: var(--texto);
+  border: 1px solid var(--borde);
+}
+.tengo[data-estado='leido'] {
+  background: var(--naranja);
+  border-color: var(--naranja);
+  color: #fff;
+}
+.falta {
+  width: 100%;
+  background: transparent;
+  color: var(--texto-suave);
+  border: 1px dashed var(--borde);
+}
+.leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 0;
+  font-size: 0.78rem;
+  color: var(--texto-suave);
+}
+.leyenda span {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  margin-left: 6px;
+}
+.muestraLeido {
+  background: var(--naranja);
+}
+.muestraTengo {
+  background: var(--superficie-2);
+  border: 1px solid var(--borde);
+}
+.muestraFalta {
+  border: 1px dashed var(--borde);
+}
+
+.portadas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.portadas a {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: inherit;
+  text-decoration: none;
+  font-size: 0.78rem;
+  text-align: center;
+}
+
+.editar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+}
+.editar label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--texto-suave);
+}
+.editar .casilla {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: var(--texto);
+  font-weight: 500;
+}
+.casilla input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--naranja);
+}
+.error {
+  margin: 0;
+  color: var(--peligro);
+}

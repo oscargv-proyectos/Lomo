@@ -14,8 +14,35 @@ const PERMITIDOS = [
 
 const permitido = (host: string) => PERMITIDOS.some((d) => host === d || host.endsWith('.' + d))
 
+/** Acortadores y dominios de Amazon: solo se siguen sus redirecciones, nunca se lee la página. */
+const AMAZON = /^(?:www\.)?(?:amzn\.eu|amzn\.to|amzn\.com|a\.co|amazon\.(?:es|com|co\.uk|de|fr|it))$/i
+
+/** Sigue las redirecciones de un enlace corto de Amazon y devuelve la URL final (sin descargar la página). */
+async function resolver(enlace: string): Promise<Response> {
+  let url: URL
+  try {
+    url = new URL(enlace)
+  } catch {
+    return new Response('URL no válida', { status: 400 })
+  }
+  for (let i = 0; i < 5; i++) {
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') break
+    if (!AMAZON.test(url.hostname)) return new Response('Dominio no permitido', { status: 403 })
+    // Ya tiene el código del producto: no hace falta seguir
+    if (/\/(?:dp|gp\/product|gp\/aw\/d)\/[A-Z0-9]{10}/i.test(url.pathname)) break
+    const r = await fetch(url, { method: 'HEAD', redirect: 'manual', headers: { 'User-Agent': 'Lomo/1.0' } })
+    const siguiente = r.headers.get('location')
+    if (!siguiente || r.status < 300 || r.status >= 400) break
+    url = new URL(siguiente, url)
+  }
+  return Response.json({ url: url.toString() }, { headers: { 'Cache-Control': 'public, max-age=86400' } })
+}
+
 export async function GET(request: Request): Promise<Response> {
-  const destino = new URL(request.url).searchParams.get('url') ?? ''
+  const parametros = new URL(request.url).searchParams
+  const enlace = parametros.get('resolver')
+  if (enlace) return resolver(enlace)
+  const destino = parametros.get('url') ?? ''
   let url: URL
   try {
     url = new URL(destino)

@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter, MemoryRouter } from 'react-router'
 import { pedirPersistencia } from './db/db'
 import App from './App'
+// Registra el contador de cambios para el aviso de copia
+import './servicios/copias'
 import './index.css'
 
 // En la vista de prueba dentro de Claude no se puede usar la URL para navegar

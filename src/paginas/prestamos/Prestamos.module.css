@@ -1,0 +1,68 @@
+.contenido {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 0 12px 16px;
+}
+.lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fila {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--borde);
+}
+.enlace {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: inherit;
+  text-decoration: none;
+}
+.mini {
+  width: 44px;
+  flex: none;
+}
+.texto {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.texto > * {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.texto span {
+  font-size: 0.85rem;
+  color: var(--texto-suave);
+}
+.texto .alerta {
+  color: var(--naranja);
+  font-weight: 600;
+}
+.fila > button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: 0.85rem;
+}
+.persona {
+  margin: 8px 0 4px;
+  font-size: 1rem;
+}
+.persona span {
+  color: var(--texto-suave);
+  font-weight: 400;
+}
+.vacio {
+  margin: 24px 8px;
+  text-align: center;
+  color: var(--texto-suave);
+}

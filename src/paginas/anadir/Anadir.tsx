@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { Autocompletar, Cabecera } from '../../componentes/componentes'
 import BuscarEnInternet from '../../componentes/BuscarEnInternet'
 import Escaner from '../../componentes/Escaner'
@@ -9,6 +9,7 @@ import { clasificarCodigo, formatearIsbn, limpiarCodigo } from '../../db/normali
 import type { DatosEjemplar, Ejemplar, TipoEjemplar } from '../../db/tipos'
 import { useGuardado, useValoresUsados } from '../../hooks/hooks'
 import { aDatos, buscarDetallado, buscarPorIsbn, combinar, portadasDe, type Criterios, type Resultado } from '../../servicios/busqueda'
+import type { Compartido } from '../../servicios/compartir'
 import { fotoComoPortada, leerPortada, lineaContieneEditorial } from '../../servicios/ocr'
 import { normalizarTexto } from '../../db/normalizar'
 import FormularioEjemplar, { datosSiguiente, datosVacios } from '../ejemplar/FormularioEjemplar'
@@ -58,9 +59,29 @@ export default function Anadir() {
   const [buscando, setBuscando] = useState(false)
   const [error, setError] = useState('')
   const [resultados, setResultados] = useState<Resultado[] | null>(null)
-  const [formulario, setFormulario] = useState<EstadoFormulario | null>(null)
+  const ubicacionRuta = useLocation()
+  // Desde una serie se llega con la serie y el número ya puestos
+  const [formulario, setFormulario] = useState<EstadoFormulario | null>(() => {
+    const manual = (ubicacionRuta.state as { manual?: Partial<DatosEjemplar> } | null)?.manual
+    return manual ? { datos: { ...datosVacios(manual.tipo ?? ultimoTipo), ...manual }, portadas: [], origen: 'manual' } : null
+  })
   const [clave, setClave] = useState(0)
   const [aviso, setAviso] = useState('')
+
+  // Llegada desde «Compartir» (Amazon u otra app): se busca sola
+  useEffect(() => {
+    const c = (ubicacionRuta.state as { compartido?: Compartido } | null)?.compartido
+    if (!c) return
+    // Se limpia el estado para que volver atrás no repita la búsqueda
+    navegar('.', { replace: true, state: null })
+    if (c.isbn) procesarCodigo(c.isbn, 'busqueda', { titulo: c.tituloBusqueda, autor: c.autor })
+    else {
+      setConsulta(c.tituloBusqueda)
+      setAutor(c.autor)
+      buscarCon({ titulo: c.tituloBusqueda, autor: c.autor, editorial: '', soloEspanol })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   useEffect(() => {
     if (!aviso) return
@@ -78,7 +99,7 @@ export default function Anadir() {
   }
 
   /** Código escaneado o tecleado: ISBN → se busca; otro código → formulario manual. */
-  async function procesarCodigo(entrada: string, origen: Origen) {
+  async function procesarCodigo(entrada: string, origen: Origen, pista?: { titulo: string; autor: string }) {
     setEscaneando(false)
     setError('')
     setIsbnPendiente('')
@@ -115,8 +136,15 @@ export default function Anadir() {
       // No está en las fuentes (suele ser una edición muy nueva): se ofrece buscar por título
       // con otra edición del mismo libro, conservando este ISBN
       setIsbnPendiente(isbn)
-      setConsulta('')
       setResultados(null)
+      // Si llega desde «Compartir» ya sabemos el título: se busca directamente otra edición
+      if (pista?.titulo) {
+        setConsulta(pista.titulo)
+        setAutor(pista.autor)
+        await buscarCon({ titulo: pista.titulo, autor: pista.autor, editorial: '', soloEspanol })
+        return
+      }
+      setConsulta('')
       setError(
         `El ISBN ${formatearIsbn(isbn)} no está en Google Books ni en Open Library (pasa con ediciones recientes o españolas). ` +
           'Escribe el título: se usarán los datos y la portada de otra edición, pero se guardará tu ISBN.',

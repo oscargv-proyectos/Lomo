@@ -1,16 +1,14 @@
 import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
+import { Link } from 'react-router'
 import { Cabecera } from '../../componentes/componentes'
 import { LogoLomo } from '../../componentes/marca'
 import { db, leerAjuste, pedirPersistencia } from '../../db/db'
-import { copiarJson, exportarJson } from '../../servicios/copias'
 import css from './Mas.module.css'
 
 export default function Mas() {
   const [persistente, setPersistente] = useState<boolean | null>(null)
   const [uso, setUso] = useState<string>('')
-  const [exportando, setExportando] = useState(false)
-  const [error, setError] = useState('')
   const ultimaCopia = useLiveQuery(() => leerAjuste<string>('ultimaCopia'))
   const total = useLiveQuery(() => db.ejemplares.count())
 
@@ -18,31 +16,6 @@ export default function Mas() {
     navigator.storage?.persisted?.().then(setPersistente)
     navigator.storage?.estimate?.().then((e) => e.usage !== undefined && setUso(`${(e.usage / 1024 / 1024).toFixed(1)} MB`))
   }, [ultimaCopia])
-
-  async function exportar(conPortadas: boolean) {
-    setExportando(true)
-    setError('')
-    try {
-      await exportarJson(conPortadas)
-    } catch (e) {
-      setError('No se pudo exportar: ' + (e instanceof Error ? e.message : String(e)))
-    } finally {
-      setExportando(false)
-    }
-  }
-
-  const enClaude = import.meta.env.MODE === 'artefacto'
-  const [copiado, setCopiado] = useState(false)
-
-  async function copiar() {
-    setError('')
-    try {
-      await copiarJson()
-      setCopiado(true)
-    } catch {
-      setError('El navegador no ha dejado copiar al portapapeles.')
-    }
-  }
 
   const esIos = /iPad|iPhone|iPod/.test(navigator.userAgent)
   const instalada = window.matchMedia('(display-mode: standalone)').matches
@@ -58,38 +31,23 @@ export default function Mas() {
             <span>Tu colección, en orden.</span>
           </div>
         </div>
-        <section className={css.tarjeta}>
+        <Link to="/copias" className={`${css.tarjeta} ${css.enlaceTarjeta}`}>
           <h2>Copia de seguridad</h2>
-          <p>
-            Tus datos solo viven en este navegador. Descarga una copia de vez en cuando y guárdala fuera del móvil.
-          </p>
           <p className={css.suave}>
-            {ultimaCopia ? `Última copia: ${new Date(ultimaCopia).toLocaleDateString('es-ES')}` : 'Aún no has hecho ninguna copia.'}
+            {ultimaCopia ? `Última copia: ${new Date(ultimaCopia).toLocaleDateString('es-ES')}` : 'Aún no has hecho ninguna copia'}
             {total !== undefined && ` · ${total} ejemplares`}
           </p>
-          {enClaude ? (
-            <>
-              <p className={css.aviso}>
-                Estás en la versión de prueba dentro de Claude: aquí no se pueden descargar archivos. Puedes copiar la colección
-                (sin portadas) y pegarla donde quieras.
-              </p>
-              <button className="boton boton-principal" onClick={copiar}>
-                {copiado ? '✓ Copiado' : 'Copiar JSON al portapapeles'}
-              </button>
-            </>
-          ) : (
-            <>
-              <button className="boton boton-principal" disabled={exportando} onClick={() => exportar(true)}>
-                Exportar JSON con portadas
-              </button>
-              <button className="boton" disabled={exportando} onClick={() => exportar(false)}>
-                Exportar JSON sin portadas (más ligero)
-              </button>
-            </>
-          )}
-          {error && <p className={css.error}>{error}</p>}
-          <p className={css.suave}>Importar y exportar a CSV llegan en la fase 4.</p>
-        </section>
+        </Link>
+
+        <Link to="/estadisticas" className={`${css.tarjeta} ${css.enlaceTarjeta}`}>
+          <h2>Estadísticas</h2>
+          <p className={css.suave}>Cuántos tienes por tipo, lo leído, valor de la colección y lecturas por año</p>
+        </Link>
+
+        <Link to="/ubicaciones" className={`${css.tarjeta} ${css.enlaceTarjeta}`}>
+          <h2>Ubicaciones</h2>
+          <p className={css.suave}>Qué hay en cada estantería o caja, y cambiarles el nombre</p>
+        </Link>
 
         <section className={css.tarjeta}>
           <h2>Almacenamiento</h2>
@@ -113,10 +71,6 @@ export default function Mas() {
           )}
         </section>
 
-        <section className={css.tarjeta}>
-          <h2>Próximamente</h2>
-          <p className={css.suave}>Estadísticas (fase 4).</p>
-        </section>
       </div>
     </>
   )

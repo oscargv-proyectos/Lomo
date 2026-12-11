@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Link } from 'react-router'
 import { Cabecera, Portada } from '../../componentes/componentes'
 import { Icono, MarcaLomo } from '../../componentes/marca'
+import AvisoCopia from '../../componentes/AvisoCopia'
 import { db } from '../../db/db'
 import { normalizarTexto } from '../../db/normalizar'
 import { ESTADOS, type Ejemplar, type EstadoLectura, type Serie, type TipoEjemplar } from '../../db/tipos'
@@ -164,6 +165,8 @@ export default function Catalogo() {
           </button>
         ))}
       </nav>
+
+      <AvisoCopia />
 
       {buscando && (
         <div className={css.barraBusqueda}>

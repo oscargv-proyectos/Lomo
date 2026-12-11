@@ -24,10 +24,10 @@ La app consulta Open Library y Google Books directamente desde el navegador. Si 
 ```
 src/
   db/          tipos.ts (modelo), db.ts (Dexie y operaciones), normalizar.ts (textos e ISBN)
-  servicios/   busqueda.ts (Open Library y Google Books), portadas.ts, copias.ts
+  servicios/   busqueda.ts, ocr.ts, compartir.ts, portadas.ts, copias.ts (exportar, importar y aviso)
   componentes/ piezas de interfaz comunes
   hooks/       hooks de React compartidos
-  paginas/     catalogo, anadir (escanear/buscar), ejemplar (ficha y formulario), mas
+  paginas/     catalogo, anadir, ejemplar, series, prestamos, ubicaciones, copias, estadisticas, mas
 api/           proxy.ts (función de Vercel)
 ```
 
@@ -35,5 +35,5 @@ api/           proxy.ts (función de Vercel)
 
 1. ✅ Modelo de datos, formulario manual y catálogo (más exportación JSON mínima)
 2. ✅ Búsqueda por ISBN o título (Open Library y Google Books), escáner de códigos de barras y sinopsis
-3. Series, préstamos y ubicaciones
-4. Estadísticas, copias de seguridad completas (importar y CSV) y PWA sin conexión
+3. ✅ Series (números que faltan), préstamos y ubicaciones
+4. ✅ Estadísticas, copias de seguridad (exportar e importar) con aviso inteligente y PWA sin conexión

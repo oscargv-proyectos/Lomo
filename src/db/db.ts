@@ -126,3 +126,44 @@ export async function borrarEjemplar(id: string): Promise<void> {
     }
   })
 }
+
+// ---------- Series ----------
+
+export async function actualizarSerie(id: string, cambios: { nombre?: string; totalNumeros?: number | null; cerrada?: 0 | 1 }): Promise<void> {
+  const datos: Partial<Serie> = { ...cambios }
+  if (cambios.nombre !== undefined) {
+    const nombre = cambios.nombre.trim()
+    if (!nombre) throw new Error('El nombre no puede quedar vacío')
+    const nombreNorm = normalizarTexto(nombre)
+    const otra = await db.series.where('nombreNorm').equals(nombreNorm).first()
+    if (otra && otra.id !== id) throw new Error(`Ya existe la serie «${otra.nombre}»`)
+    datos.nombre = nombre
+    datos.nombreNorm = nombreNorm
+  }
+  await db.series.update(id, datos)
+}
+
+// ---------- Préstamos ----------
+
+export async function prestar(ejemplarId: string, persona: string, fecha: string): Promise<void> {
+  await db.transaction('rw', db.prestamos, async () => {
+    // Un ejemplar solo puede estar prestado una vez a la vez
+    await db.prestamos
+      .where('ejemplarId')
+      .equals(ejemplarId)
+      .filter((p) => p.activo === 1)
+      .modify({ activo: 0, fechaDevolucion: fecha })
+    await db.prestamos.add({ id: crypto.randomUUID(), ejemplarId, persona: persona.trim(), fechaPrestamo: fecha, fechaDevolucion: null, activo: 1 })
+  })
+}
+
+export async function devolver(prestamoId: string, fecha: string): Promise<void> {
+  await db.prestamos.update(prestamoId, { activo: 0, fechaDevolucion: fecha })
+}
+
+// ---------- Ubicaciones ----------
+
+/** Cambia el nombre de una ubicación en todos sus ejemplares (si ya existe, se fusionan). */
+export async function renombrarUbicacion(actual: string, nueva: string): Promise<number> {
+  return db.ejemplares.where('ubicacion').equals(actual).modify({ ubicacion: nueva.trim() })
+}
